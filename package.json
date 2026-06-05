@@ -1,0 +1,10 @@
+{
+  "name": "obs-browser-overlay-starter",
+  "version": "0.1.0",
+  "description": "A local OBS Browser Source timer overlay with a separate control dock. No server, no build step.",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "validate": "node scripts/validate.mjs"
+  }
+}

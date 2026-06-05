@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>OBS Overlay Starter — Control</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0f1320;
+    --panel: #171c2b;
+    --panel-2: #1f2536;
+    --text: #e8ebf2;
+    --muted: #9aa3b8;
+    --accent: #6c8cff;
+    --accent-2: #3ddc97;
+    --danger: #ff6b6b;
+    --border: #2a3145;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    font-size: 14px;
+  }
+  .wrap { max-width: 420px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 16px; margin: 0 0 2px; }
+  .sub { color: var(--muted); font-size: 12px; margin: 0 0 14px; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+  .row { display: flex; gap: 10px; }
+  .row > * { flex: 1; }
+  label.field { display: block; margin-bottom: 10px; }
+  label.field > span { display: block; color: var(--muted); font-size: 12px; margin-bottom: 4px; }
+  input[type="text"], input[type="number"] {
+    width: 100%; padding: 8px 10px; border-radius: 9px;
+    border: 1px solid var(--border); background: var(--panel-2); color: var(--text); font-size: 14px;
+  }
+  input[type="color"] { width: 100%; height: 38px; padding: 2px; border-radius: 9px; border: 1px solid var(--border); background: var(--panel-2); cursor: pointer; }
+  input[type="range"] { width: 100%; accent-color: var(--accent); }
+  .seg { display: flex; border: 1px solid var(--border); border-radius: 9px; overflow: hidden; }
+  .seg button { flex: 1; padding: 9px; background: var(--panel-2); color: var(--muted); border: 0; cursor: pointer; font-size: 13px; }
+  .seg button.active { background: var(--accent); color: #fff; }
+  .btn { padding: 10px; border-radius: 10px; border: 0; cursor: pointer; font-weight: 600; font-size: 14px; color: #fff; }
+  .btns { display: flex; gap: 8px; }
+  .btns .btn { flex: 1; }
+  .btn.start { background: var(--accent-2); color: #06251a; }
+  .btn.pause { background: #f2c14e; color: #2a1f00; }
+  .btn.reset { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); }
+  .btn.apply { background: var(--accent); width: 100%; margin-bottom: 10px; }
+  .status { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); margin-top: 12px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); flex: 0 0 auto; }
+  .dot.on { background: var(--accent-2); box-shadow: 0 0 8px var(--accent-2); }
+  .dot.off { background: var(--danger); }
+  .hint { color: var(--muted); font-size: 11px; margin-top: 10px; line-height: 1.45; }
+  .hint b { color: var(--text); }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Overlay Control</h1>
+    <p class="sub">OBS Browser Overlay Starter — control dock</p>
+
+    <div class="card">
+      <label class="field">
+        <span>Label</span>
+        <input type="text" id="label" placeholder="Starting soon" />
+      </label>
+
+      <span style="display:block;color:var(--muted);font-size:12px;margin-bottom:4px;">Mode</span>
+      <div class="seg" id="mode">
+        <button type="button" data-mode="countdown" class="active">Countdown</button>
+        <button type="button" data-mode="countup">Count up</button>
+      </div>
+
+      <div class="row" style="margin-top:10px">
+        <label class="field" style="margin-bottom:0">
+          <span>Minutes</span>
+          <input type="number" id="min" min="0" max="999" value="5" />
+        </label>
+        <label class="field" style="margin-bottom:0">
+          <span>Seconds</span>
+          <input type="number" id="sec" min="0" max="59" value="0" />
+        </label>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <label class="field">
+          <span>Text color</span>
+          <input type="color" id="textColor" value="#ffffff" />
+        </label>
+        <label class="field">
+          <span>Background</span>
+          <input type="color" id="bgColor" value="#000000" />
+        </label>
+      </div>
+      <label class="field">
+        <span>Background opacity: <b id="opacityVal">50%</b></span>
+        <input type="range" id="bgOpacity" min="0" max="100" value="50" />
+      </label>
+      <label class="field" style="margin-bottom:0">
+        <span>Font size: <b id="fontVal">140px</b></span>
+        <input type="range" id="fontSize" min="40" max="400" value="140" />
+      </label>
+    </div>
+
+    <div class="card">
+      <button type="button" class="btn apply" id="apply">Save &amp; Apply</button>
+      <div class="btns">
+        <button type="button" class="btn start" id="start">Start</button>
+        <button type="button" class="btn pause" id="pause">Pause</button>
+        <button type="button" class="btn reset" id="reset">Reset</button>
+      </div>
+      <div class="status">
+        <span class="dot" id="dot"></span>
+        <span id="status">Connecting…</span>
+      </div>
+      <p class="hint">Add <b>overlay/obs_timer.html</b> as a Browser Source, and this page as a Custom Browser Dock, in the same OBS instance.</p>
+    </div>
+  </div>
+
+  <script>
+    // Shared protocol — keep in sync with obs_timer.html (see docs/architecture.md)
+    const CHANNEL_NAME = "obs-overlay-starter";
+    const STORAGE_KEY = "obs-overlay-starter:v1";
+    const DEFAULTS = {
+      label: "Starting soon",
+      mode: "countdown",
+      durationSeconds: 300,
+      textColor: "#ffffff",
+      bgColor: "#000000",
+      bgOpacity: 0.5,
+      fontSize: 140
+    };
+
+    const $ = function (id) { return document.getElementById(id); };
+    const channel = ("BroadcastChannel" in window) ? new BroadcastChannel(CHANNEL_NAME) : null;
+    let mode = DEFAULTS.mode;
+
+    function readForm() {
+      const min = Math.max(0, parseInt($("min").value || "0", 10) || 0);
+      const sec = Math.max(0, Math.min(59, parseInt($("sec").value || "0", 10) || 0));
+      return {
+        label: $("label").value,
+        mode: mode,
+        durationSeconds: min * 60 + sec,
+        textColor: $("textColor").value,
+        bgColor: $("bgColor").value,
+        bgOpacity: parseInt($("bgOpacity").value, 10) / 100,
+        fontSize: parseInt($("fontSize").value, 10)
+      };
+    }
+
+    function updateModeButtons() {
+      const buttons = document.querySelectorAll("#mode button");
+      buttons.forEach(function (b) { b.classList.toggle("active", b.dataset.mode === mode); });
+    }
+
+    function syncLabels() {
+      $("opacityVal").textContent = $("bgOpacity").value + "%";
+      $("fontVal").textContent = $("fontSize").value + "px";
+    }
+
+    function fillForm(s) {
+      $("label").value = s.label;
+      mode = s.mode;
+      updateModeButtons();
+      $("min").value = Math.floor(s.durationSeconds / 60);
+      $("sec").value = s.durationSeconds % 60;
+      $("textColor").value = s.textColor;
+      $("bgColor").value = s.bgColor;
+      $("bgOpacity").value = Math.round(s.bgOpacity * 100);
+      $("fontSize").value = s.fontSize;
+      syncLabels();
+    }
+
+    function loadSettings() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return Object.assign({}, DEFAULTS, JSON.parse(raw));
+      } catch (e) { /* ignore */ }
+      return Object.assign({}, DEFAULTS);
+    }
+
+    let transientUntil = 0;
+    function flash(text) { $("status").textContent = text; transientUntil = Date.now() + 2500; }
+
+    // --- wiring ---
+    document.querySelectorAll("#mode button").forEach(function (b) {
+      b.addEventListener("click", function () { mode = b.dataset.mode; updateModeButtons(); });
+    });
+    $("bgOpacity").addEventListener("input", syncLabels);
+    $("fontSize").addEventListener("input", syncLabels);
+
+    $("apply").addEventListener("click", function () {
+      const s = readForm();
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(s)); } catch (e) { /* ignore */ }
+      if (channel) channel.postMessage({ kind: "settings", settings: s });
+      flash("Saved & applied");
+    });
+
+    function sendCommand(action) {
+      if (channel) channel.postMessage({ kind: "command", action: action });
+      flash("Sent: " + action);
+    }
+    $("start").addEventListener("click", function () { sendCommand("start"); });
+    $("pause").addEventListener("click", function () { sendCommand("pause"); });
+    $("reset").addEventListener("click", function () { sendCommand("reset"); });
+
+    // --- connection indicator (ping / pong handshake with the overlay) ---
+    let lastPong = 0;
+    if (channel) {
+      channel.onmessage = function (ev) {
+        const msg = ev.data || {};
+        if (msg.kind === "pong" || msg.kind === "overlay-online") lastPong = Date.now();
+      };
+      channel.postMessage({ kind: "ping" });
+      setInterval(function () { channel.postMessage({ kind: "ping" }); }, 2000);
+      setInterval(function () {
+        const ok = Date.now() - lastPong < 6000;
+        $("dot").className = "dot " + (ok ? "on" : "off");
+        if (Date.now() > transientUntil) {
+          $("status").textContent = ok ? "Overlay connected" : "Overlay not detected — open obs_timer.html";
+        }
+      }, 1000);
+    } else {
+      $("dot").className = "dot off";
+      $("status").textContent = "BroadcastChannel not supported in this browser";
+    }
+
+    fillForm(loadSettings());
+  </script>
+</body>
+</html>

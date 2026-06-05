@@ -1,0 +1,14 @@
+.DS_Store
+Thumbs.db
+*.bak
+*.tmp
+node_modules/
+dist/
+.env
+.env.*
+secrets/
+private/
+*.mp3
+*.wav
+*.mp4
+*.mov

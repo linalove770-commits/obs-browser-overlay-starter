@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>OBS Overlay Starter — Timer</title>
+<style>
+  :root { color-scheme: dark; }
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: transparent;            /* OBS Browser Source renders this transparent */
+    overflow: hidden;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  #stage {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #box {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 28px 56px;
+    border-radius: 24px;
+    background: rgba(0, 0, 0, 0.5);     /* color + opacity replaced from settings at runtime */
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.35);
+  }
+  #time {
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: 0.02em;
+    color: #ffffff;                     /* replaced from settings */
+    font-size: 140px;                   /* replaced from settings */
+    text-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+  }
+  #label {
+    font-weight: 600;
+    opacity: 0.92;
+    color: #ffffff;                     /* replaced from settings */
+    font-size: 36px;                    /* replaced from settings */
+  }
+</style>
+</head>
+<body>
+  <div id="stage">
+    <div id="box">
+      <div id="time">05:00</div>
+      <div id="label">Starting soon</div>
+    </div>
+  </div>
+  <script>
+    // Shared protocol — keep in sync with obs_control.html (see docs/architecture.md)
+    const CHANNEL_NAME = "obs-overlay-starter";
+    const STORAGE_KEY = "obs-overlay-starter:v1";
+    const DEFAULTS = {
+      label: "Starting soon",
+      mode: "countdown",        // "countdown" | "countup"
+      durationSeconds: 300,
+      textColor: "#ffffff",
+      bgColor: "#000000",
+      bgOpacity: 0.5,           // 0..1
+      fontSize: 140             // px
+    };
+
+    const el = {
+      box: document.getElementById("box"),
+      time: document.getElementById("time"),
+      label: document.getElementById("label")
+    };
+
+    let settings = loadSettings();
+    let running = false;
+    let remaining = settings.durationSeconds;  // seconds left (countdown)
+    let elapsed = 0;                           // seconds elapsed (count up)
+    let lastFrame = null;
+
+    function loadSettings() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return Object.assign({}, DEFAULTS, JSON.parse(raw));
+      } catch (e) { /* ignore malformed storage */ }
+      return Object.assign({}, DEFAULTS);
+    }
+
+    function hexToRgba(hex, alpha) {
+      const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex || "");
+      if (!m) return "rgba(0,0,0," + alpha + ")";
+      const r = parseInt(m[1], 16), g = parseInt(m[2], 16), b = parseInt(m[3], 16);
+      return "rgba(" + r + "," + g + "," + b + "," + alpha + ")";
+    }
+
+    function format(totalSeconds) {
+      const s = Math.max(0, Math.floor(totalSeconds + 0.0001));
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const sec = s % 60;
+      const mm = String(m).padStart(2, "0");
+      const ss = String(sec).padStart(2, "0");
+      return h > 0 ? h + ":" + mm + ":" + ss : mm + ":" + ss;
+    }
+
+    function applyAppearance() {
+      el.time.style.color = settings.textColor;
+      el.label.style.color = settings.textColor;
+      el.time.style.fontSize = settings.fontSize + "px";
+      el.label.style.fontSize = Math.max(12, Math.round(settings.fontSize * 0.26)) + "px";
+      el.box.style.background = hexToRgba(settings.bgColor, settings.bgOpacity);
+      el.label.textContent = settings.label || "";
+      el.label.style.display = settings.label ? "" : "none";
+    }
+
+    function currentValue() {
+      return settings.mode === "countup" ? elapsed : remaining;
+    }
+
+    function render() {
+      el.time.textContent = format(currentValue());
+    }
+
+    function resetClock() {
+      running = false;
+      lastFrame = null;
+      remaining = settings.durationSeconds;
+      elapsed = 0;
+      render();
+    }
+
+    function frame(ts) {
+      if (running) {
+        if (lastFrame == null) lastFrame = ts;
+        const dt = (ts - lastFrame) / 1000;
+        lastFrame = ts;
+        if (settings.mode === "countup") {
+          elapsed += dt;
+        } else {
+          remaining -= dt;
+          if (remaining <= 0) { remaining = 0; running = false; }
+        }
+        render();
+      } else {
+        lastFrame = null;
+      }
+      requestAnimationFrame(frame);
+    }
+
+    // --- messaging (control dock -> overlay) ---
+    const channel = ("BroadcastChannel" in window) ? new BroadcastChannel(CHANNEL_NAME) : null;
+
+    if (channel) {
+      channel.onmessage = function (ev) {
+        const msg = ev.data || {};
+        if (msg.kind === "ping") {
+          channel.postMessage({ kind: "pong" });
+        } else if (msg.kind === "settings" && msg.settings) {
+          settings = Object.assign({}, DEFAULTS, msg.settings);
+          applyAppearance();
+          resetClock();
+        } else if (msg.kind === "command") {
+          if (msg.action === "start") { running = true; lastFrame = null; }
+          else if (msg.action === "pause") { running = false; }
+          else if (msg.action === "reset") { resetClock(); }
+        }
+      };
+    }
+
+    applyAppearance();
+    resetClock();
+    requestAnimationFrame(frame);
+    if (channel) channel.postMessage({ kind: "overlay-online" });
+  </script>
+</body>
+</html>
